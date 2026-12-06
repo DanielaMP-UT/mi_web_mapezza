@@ -86,12 +86,10 @@
       try {
         const respuesta = await fetch(url, opciones);
 
-        // Si el servidor responde con un código de error (4xx, 5xx)
         if (!respuesta.ok) {
           throw new Error(`Error HTTP: ${respuesta.status} ${respuesta.statusText}`);
         }
 
-        // Verificar si la respuesta tiene contenido JSON
         const tipoContenido = respuesta.headers.get("content-type");
         if (tipoContenido && tipoContenido.includes("application/json")) {
           return await respuesta.json();
@@ -100,18 +98,16 @@
         return null;
       } catch (error) {
 
-        // Aquí encapsulas el registro o la personalización del error
         console.error("Fallo en la petición:", error.message);
         throw new Error(`No se pudo completar la solicitud: ${error.message}`);
       }
     }
 
-    // 2. Función principal para cargar y pintar el menú
     async function cargarMenu() {
       const contenedor = document.getElementById('contenedor-menu');
 
       try {
-        // Llamamos a la API usando la función peticionSegura MONGODB
+        
         const resultado = await peticionSegura('http://127.0.0.1:8000/getdatamdb');
         
         const listaPlatillos = resultado.Datos;
@@ -131,7 +127,6 @@
         contenedor.innerHTML = htmlContenido;
 
       } catch (error) {
-        // Si ocurre un error (como el 404), mostramos el mensaje al usuario
         if (contenedor) {
           contenedor.innerHTML = `
             <div class="col-12 text-center my-4">
@@ -144,7 +139,6 @@
       }
     }
 
-    // Ejecutamos la función al cargar la página
     cargarMenu();
   </script>
  

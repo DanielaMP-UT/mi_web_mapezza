@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAPEZZA - Gestión de Menú (MongoDB)</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="manifest" href="./manifest.json">
+  
+  <style>
+    body {
+      background-color: #f8f9fa;
+    }
+    .hero-banner {
+      background-color: #e65100;
+      color: white;
+      padding: 25px;
+      text-align: center;
+      font-weight: bold;
+      border-radius: 0 0 10px 10px;
+    }
+    .platillo-card {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 16px 20px;
+      border: 1px solid #e0e0e0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      transition: transform 0.2s;
+    }
+    .platillo-card:hover {
+      transform: translateY(-2px);
+    }
+    .precio {
+      font-weight: bold;
+      color: #d9534f;
+      font-size: 1.1rem;
+    }
+    .card-formulario {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+    <div class="container">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#">
+        <img src="./logo_192.png" alt="Logo MAPEZZA" style="max-width: 50px; background-color: white; border-radius: 50%; padding: 2px;">
+
+        Formulario para administrar MAPEEEEEZZA
+      </a>
+    </div>
+  </nav>
+  
+  <div class="hero-banner mb-4 shadow-sm">
+    <h2 class="m-0 fw-bold">¡ Bienvenido a la gestión de MAPEEEEEZZA !</h2>
+  </div>
+
+  <div class="container mb-5">
+
+    <div class="card card-formulario p-4 shadow-sm mb-5">
+      <h4 class="mb-2 text-primary fw-bold">Administración de Platillos</h4>
+      <p class="text-muted small mb-4">Agrega un nuevo platillo o actualiza uno existente especificando su ID.</p>
+
+      <!---------------------------------------------- FORMULARIO ---------------------------------------->
+      <form id="form-platillo" onsubmit="return false;">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label for="platillo-id" class="form-label fw-semibold">ID del Platillo</label>
+            <input type="text" class="form-control" id="platillo-id" placeholder="Ej: 17" required>
+          </div>
+          <div class="col-12 col-md-5">
+            <label for="platillo-nombre" class="form-label fw-semibold">Nombre del Platillo</label>
+            <input type="text" class="form-control" id="platillo-nombre" placeholder="Ej: CALDO DE PESCADO" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="platillo-precio" class="form-label fw-semibold">Precio ($)</label>
+            <input type="text" step="0.01" class="form-control" id="platillo-precio" placeholder="Ej: 130" required>
+          </div>
+        </div>
+
+        <!---------------------------------------------- BOTONES ---------------------------------------->
+        <div class="mt-4 d-flex flex-wrap gap-2 justify-content-center">
+        
+          <button type="button" class="btn btn-success px-4" onclick="procesarPlatillo('insertar')">
+             Agregar Platillo 
+          </button>
+         
+          <button type="button" class="btn btn-warning px-4 text-dark fw-semibold" onclick="procesarPlatillo('actualizar')">
+             Actualizar Platillo
+          </button>
+
+          <button type="button" class="btn btn-danger px-4 text-dark fw-semibold" onclick="procesarPlatillo('eliminar')">
+             Eliminar Platillo
+          </button>
+        </div>
+      </form>
+    </div>
+    
+    <h3 class="mb-4 fw-bold">Menú Actual</h3>
+    <div class="row" id="contenedor-menu"></div>
+  </div>
+  <!------------------------------------- Notificaciones ------------------------------------>
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1100;"></div>
+
+  <div class="modal fade" id="modalEliminar" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="modalEliminarLabel">Confirmar Eliminación</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          ¿Estás seguro de que deseas eliminar el platillo con ID <strong id="modal-id-texto"></strong>?
+          <br><small class="text-muted">Esta acción lo ocultará del menú.</small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-confirmar-eliminar">Aceptar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!----------------------------------- Interfaz -------------------------------------------->
+  <script src="./js/bootstrap.bundle.min.js"></script>
+
+   <!----------------------------------Registrar el Service Worker--------------------------------->
+   <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log('SW listo'));
+  }
+
+  // Función para pedir permiso y enviar notificación al sistema
+  async function enviarNotificacionSistema(titulo, cuerpo) {
+    if (!('Notification' in window)) {
+      console.log('Este navegador no soporta notificaciones');
+      return;
+    }
+
+    const permiso = await Notification.requestPermission();
+    if (permiso === 'granted') {
+      const registro = await navigator.serviceWorker.ready;
+      registro.active.postMessage({
+        type: 'MOSTRAR_NOTIFICACION',
+        titulo: titulo,
+        cuerpo: cuerpo
+      });
+    } else {
+      console.log('Permiso denegado');
+    }
+  }
+</script>
+  <!----------------------------------- Mostrar Notificaciones -------------------------------------------->
+  <script> 
+    function mostrarNotificacion(mensaje, tipo = 'success') {
+      if (tipo === 'success' || tipo === 'danger') {
+        enviarNotificacionSistema('MAPEZZA', mensaje);
+      }
+
+      const contenedor = document.getElementById('toast-container');
+      if (contenedor) {
+        const toastHTML = `
+          <div class="toast align-items-center text-white bg-${tipo} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+              <div class="toast-body">
+                ${mensaje}
+              </div>
+              <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+          </div>
+        `;
+        contenedor.insertAdjacentHTML('beforeend', toastHTML);
+        const toastElement = contenedor.lastElementChild;
+        const toast = new bootstrap.Toast(toastElement, { delay: 4000 });
+        toast.show();
+        toastElement.addEventListener('hidden.bs.toast', () => {
+          toastElement.remove();
+        });
+      }
+    }
+    //----------------------------------- Petición Segura--------------------------------------------
+    async function peticionSegura(url, opciones = {}) {
+      try {
+        const respuesta = await fetch(url, opciones);
+        if(!respuesta.ok){
+          let mensajeError = `Error HTTP: ${respuesta.status}`;
+
+          try{
+            const errorData = await respuesta.json();
+            if (errorData && errorData.mensaje){
+              mensajeError = errorData.mensaje;
+            }
+          }catch (e) {
+          }
+          throw new Error(mensajeError);
+        }
+        const tipoContenido = respuesta.headers.get("content-type");
+        if (tipoContenido && tipoContenido.includes("application/json")) {
+          return await respuesta.json();
+        }
+        return null;
+      }
+      catch (error) {
+        console.error("Fallo en la petición:", error.message);
+        throw error;
+      }
+    }
+
+    //------------------------------------- Cargar Menú desde MongoDB----------------------------------------------------------------
+    async function cargarMenu() {
+      const contenedor = document.getElementById('contenedor-menu');
+
+      try {
+        const resultado = await peticionSegura('http://127.0.0.1:8000/getdatamdb');
+
+        if (!resultado || !resultado.Datos) throw new Error("No se recibieron datos válidos de la base de datos");
+        let htmlContenido = '';
+
+        resultado.Datos.forEach(platillo => {
+          const idPlatillo = platillo.id !== undefined ? platillo.id : platillo._id;
+          
+          htmlContenido += `
+            <div class="col-12 col-md-6 mb-3" id="platillo-${idPlatillo}">
+              <div class="platillo-card d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="badge bg-secondary mb-1">ID: ${idPlatillo}</span>
+                  <div class="fw-bold text-dark">${platillo.nombre}</div>
+                </div>
+                <span class="precio">$ ${platillo.precio}</span>
+              </div>
+            </div>
+          `;
+        });
+        contenedor.innerHTML = htmlContenido;
+      } 
+      catch (error) {
+       console.error("Error al cargar el menú:", error);
+        if (contenedor) contenedor.innerHTML = `<div class="alert alert-warning shadow-sm" role="alert">
+                No se pudieron extraer los precios, por favor intente más tarde.
+              </div>`;       
+      }
+    }
+
+    // ----------------------------------ACCIONES PARA GESTIONAR EL MENÚ (AAE)---------------------------------
+    async function procesarPlatillo(accion) {
+      const id = parseInt(document.getElementById('platillo-id').value);
+      const nombre = document.getElementById('platillo-nombre').value;
+      const precio = parseFloat(document.getElementById('platillo-precio').value);
+
+      if (!id) {
+        mostrarNotificacion("Por favor ingresa el ID del platillo.", "warning");
+        return;
+      }
+      let url = '';
+      let metodo = '';
+      let datos= {}; 
+
+      //--------------------insertar----------------------------------------------------
+      if (accion === 'insertar') {
+        if (!nombre || !precio) {
+          mostrarNotificacion("Completa el nombre y el precio para agregar.", "warning");
+          return;
+        }
+        url = `http://127.0.0.1:8000/agregarPlatillo`; 
+        metodo = 'PUT';
+        datos = { id: id, nombre: nombre, precio: precio }; 
+
+        //--------------------actualizar----------------------------------------------------
+      } else if (accion === 'actualizar') {
+        if (!nombre || !precio) {
+          mostrarNotificacion("Completa el nombre y el precio para actualizar.", "warning");
+          return;
+        }
+        url = `http://127.0.0.1:8000/actualizarPlatillo`; 
+        metodo = 'POST';
+        datos = { id: id, nombre: nombre, precio: precio }; 
+        
+        //--------------------eliminar----------------------------------------------------
+      } else if (accion === 'eliminar') {
+        // Confirmación antes de borrar
+        const modalElemento = document.getElementById('modalEliminar');
+        const modal = new bootstrap.Modal(modalElemento);
+
+        document.getElementById('modal-id-texto').textContent = id;
+        modal.show();
+
+        // Esperamos a que el usuario haga clic en "Aceptar"
+        const btnConfirmar = document.getElementById('btn-confirmar-eliminar')
+
+        btnConfirmar.addEventListener('click', async () => {
+          modal.hide();
+
+          try{
+            const respuesta = await peticionSegura('http://127.0.0.1:8000/eliminarPlatillo',{
+
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: id })
+
+            });
+
+            if (respuesta){
+              mostrarNotificacion(`¡Éxito!: ${respuesta.mensaje || "Platillo eliminado"}`, "success");
+              document.getElementById('form-platillo').reset();
+              cargarMenu();
+            }
+          }catch (error) {
+            mostrarNotificacion(error.message || "No se pudo eliminar el platillo.", "danger");
+          }
+        }, {once: true});
+        return;
+      }
+
+      try{
+        const respuesta = await peticionSegura(url,{
+          method: metodo,
+          headers:{
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(datos)
+        });
+
+        if (respuesta){
+          mostrarNotificacion(`¡Éxito!: ${respuesta.mensaje || "Operación realizada correctamente"}`, "success")
+          document.getElementById('form-platillo').reset();
+          cargarMenu();
+        }
+      } catch (error) {
+        mostrarNotificacion(error.message || "No se pudo completar la operación.", "danger");
+      }
+    }
+
+    cargarMenu();     
+  </script>
+</body>
+</html>
