@@ -39,6 +39,8 @@ Esta aplicación cuenta con diferentes versiones desarrolladas evolutivamente: u
    #### Versión Dinámica v3 (Consumo desde MongoDB con petición segura)
    URL: ```http://localhost:8081/index_v3.html```
 
+   #### Versión de Gestión Administrativa y PWA v4 (CRUD + Notificaciones)
+   URL: ```http://localhost:8081/index_v4.html```
 
 
 ## Comportamiento de la Aplicación
@@ -48,7 +50,11 @@ El backend está desarrollado en **FastAPI** y expone los siguientes endpoints p
 
 * `GET /getdatamdb`: Se conecta a la base de datos en **MongoDB** (`menu_pwa`), consulta la colección de platillos (`platillos`), convierte los documentos BSON/JSON e incluye control de respuestas de error.
 
+* `PUT /agregarPlatillo`: Inserta un nuevo platillo en MongoDB (valida que el ID no exista).
 
+* `POST /actualizarPlatillo`: Archiva el platillo anterior (activo: false) y crea uno nuevo con los datos actualizados (activo: true).
+
+* `DELETE /eliminarPlatillo`: Realiza una eliminación lógica, cambiando el estado del platillo a activo: false para ocultarlo del menú sin borrar el historial.
 
 ### Cómo probar el manejo de errores HTTP 404
    La aplicación cuenta con mecanismos de resiliencia tanto en el backend (FastAPI) como en el frontend (`peticionSegura`). Para verificar el comportamiento ante una falla 404, se pueden seguir estos pasos:
@@ -65,28 +71,24 @@ El backend está desarrollado en **FastAPI** y expone los siguientes endpoints p
    #### Opción 2. Probar Error 404 en la API basada en MongoDB
    1. Abre el archivo `mi_api/main.py`.
    2. En la función `leer_datos()`, cambia la colección objetivo por una colección vacía o inexistente:
+   
       ```python
       # Cambiar:
       collection = db["platillos"]
       # Por:
       collection = db["otro_nombre"]
 
-   
-   
-### Funcionalidades y Secciones Principales:
+### Uso de Live Server
+Durante el desarrollo, se utilizó la extensión Live Server de Visual Studio Code para visualizar los cambios en tiempo real. Sin embargo, la aplicación no depende de Live Server para funcionar.
 
-1. **Barra de Navegación Responsiva:**
-   * Incluye el logotipo/nombre del restaurante y enlaces a las secciones principales (*Entradas*, *Plato Principal*, *Postres* y *Bebidas*).
+Live Server es una herramienta de desarrollo que levanta un servidor local temporal y recarga la página automáticamente al guardar cambios. Es útil para el programador, pero no es un servidor de producción.
 
-2. **Sección Principal:**
-   * Presentación visual atractiva con mensaje de bienvenida e imágenes adaptables que se reajustan proporcionalmente al ancho del dispositivo.
+Un servidor web (como Apache, Nginx, Docker o el módulo http.server de Python) es el encargado de entregar los archivos al usuario final. Cualquier usuario puede acceder a la aplicación si esta se aloja en un servidor web real, sin necesidad de tener Live Server instalado.
 
-3. **Menú de Platillos:**
-   * Organizado utilizando el **Grid System** de Bootstrap.
-   * En pantallas grandes (Desktop) muestra los platillos ordenados en columnas paralelas.
-   * En pantallas pequeñas (Mobile) reorganiza las tarjetas (*Cards*) en una sola columna para facilitar el desplazamiento vertical (*scroll*).
-
-   4. **Manejo Seguro de Peticiones y Alertas de Error:**
-   * Integración de una función auxiliar `peticionSegura` en el frontend que valida la respuesta y el tipo de contenido JSON.
-   * En caso de interrupción del servicio o respuesta con código de error (404/500), la interfaz despliega dinámicamente un mensaje de alerta amigable para el usuario (*"No se pudieron extraer los precios, por favor intente más tarde"*).
+**Demostración**
+Para comprobar la independencia de Live Server, se detiene dicha extensión y se levanta un servidor HTTP básico utilizando Python desde la terminal:
+   ```bash
+   cd mi_app
+   python -m http.server 5500
+   ```
 
